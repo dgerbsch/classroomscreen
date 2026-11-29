@@ -3,93 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9f0ed">
+  <meta name="theme-color" content="#f2f1f6">
   <title>Unterrichtsboard</title>
   <style>
-    :root { --display-font-size: clamp(42px, 5vw, 64px); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17241f; background: #e9f0ed; }
+    :root { --display-font-size: clamp(42px, 5vw, 64px); --ink: #25222d; --muted: #625e70; --border: #dedbe7; --primary: #69337a; --indigo: #4e55a2; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: #f2f1f6; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; overflow: hidden; }
     button, input, textarea { font: inherit; }
     button { color: inherit; }
-    .topbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #fff; border-bottom: 1px solid #dbe3df; position: relative; z-index: 10; }
-    .brand { font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin-right: auto; display: flex; align-items: center; gap: 10px; }
+    .topbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--border); position: relative; z-index: 10; }
+    .brand { position: relative; font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin-right: auto; display: flex; align-items: center; gap: 10px; }
     .brand-mark { width: 54px; height: 34px; object-fit: contain; }
+    .brand-credit { position: absolute; left: 64px; top: calc(100% - 5px); color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
     .toolbar { display: flex; gap: 7px; }
-    .tool, .action { border: 1px solid #d8e1dc; background: #fff; border-radius: 9px; padding: 8px 11px; cursor: pointer; font-weight: 620; }
-    .tool:hover, .action:hover { background: #f2f7f4; border-color: #b9cec2; }
+    .tool, .action { border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 8px 11px; cursor: pointer; font-weight: 620; }
+    .tool:hover, .action:hover { background: #f6f3f8; border-color: #c9b9d1; }
     .tool span { margin-right: 5px; }
-    .action.primary { background: #186141; border-color: #186141; color: #fff; }
-    .action.primary:hover { background: #104b31; }
-    .save-state { color: #60746a; font-size: 12px; white-space: nowrap; }
-    #board { position: relative; height: calc(100vh - 64px); overflow: hidden; background-color: #e9f0ed; background-image: radial-gradient(#c9d7d0 0.75px, transparent .75px); background-size: 22px 22px; }
-    .card { position: absolute; min-width: 220px; min-height: 145px; border: 1px solid #dbe4de; border-radius: 15px; background: #fff; box-shadow: 0 12px 28px #203b2d14, 0 2px 5px #203b2d0a; display: flex; flex-direction: column; overflow: hidden; }
-    .card.selected { outline: 2px solid #53a77c; outline-offset: 2px; }
-    .card-head { min-height: 43px; display: flex; align-items: center; padding: 0 12px 0 15px; border-bottom: 1px solid #edf1ee; cursor: grab; user-select: none; touch-action: none; }
+    .action.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .action.primary:hover { background: #522760; border-color: #522760; }
+    .save-state { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    #board { position: relative; height: calc(100vh - 64px); overflow: hidden; background-color: #f2f1f6; background-image: radial-gradient(#d5d1df 0.75px, transparent .75px); background-size: 22px 22px; }
+    .card { position: absolute; min-width: 220px; min-height: 145px; border: 1px solid var(--border); border-radius: 15px; background: #fff; box-shadow: 0 12px 28px #29203812, 0 2px 5px #2920380a; display: flex; flex-direction: column; overflow: hidden; }
+    .card.selected { outline: 2px solid var(--indigo); outline-offset: 2px; }
+    .card-head { min-height: 43px; display: flex; align-items: center; padding: 0 12px 0 15px; border-bottom: 1px solid #eeecf2; cursor: grab; user-select: none; touch-action: none; }
     .card-head:active { cursor: grabbing; }
     .card-title { flex: 1; font-weight: 730; font-size: 13px; letter-spacing: .1px; }
     .card-tools { display: flex; gap: 3px; }
-    .icon-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: #708078; }
-    .icon-btn:hover { background: #eef4f0; color: #1c6945; }
+    .icon-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--muted); }
+    .icon-btn:hover { background: #f0ebf3; color: var(--primary); }
     .card-body { flex: 1; min-height: 0; padding: 14px; }
     .clock-card { width: 300px; height: 205px; left: 38px; top: 35px; }
     .clock-face { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
     .clock-time { font-variant-numeric: tabular-nums; font-size: var(--display-font-size); font-weight: 680; letter-spacing: -3px; line-height: 1; }
-    .clock-date { color: #738078; font-size: 14px; }
-    .notes-card { width: 350px; height: 300px; left: 370px; top: 35px; background: #fffdf1; }
-    .notes-card .card-head { background: #fff8cf; border-bottom-color: #f5edc5; }
+    .clock-date { color: var(--muted); font-size: 14px; }
+    .notes-card { width: 350px; height: 300px; left: 370px; top: 35px; background: #fcf9fc; }
+    .notes-card .card-head { background: #f4eaf3; border-bottom-color: #e8dbe8; }
     .notes-card .card-body { padding: 12px 15px; display: flex; flex-direction: column; }
-    .notes-title { flex: 0 0 auto; width: 100%; padding: 2px 0 7px; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 750; color: #3d3b2a; }
+    .notes-title { flex: 0 0 auto; width: 100%; padding: 2px 0 7px; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 750; color: var(--ink); }
     .task-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 3px 2px 8px 0; }
-    .task-row { display: flex; align-items: flex-start; gap: 10px; color: #474537; font-size: var(--display-font-size); line-height: 1.2; }
-    .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: .2em 0 0; accent-color: #397a54; cursor: pointer; }
+    .task-row { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: var(--display-font-size); line-height: 1.2; }
+    .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     .task-row input[type="text"] { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
     .task-row.done input[type="text"] { text-decoration: line-through; opacity: .55; }
-    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #e3d99f; border-radius: 8px; background: #fffbea; padding: 6px 10px; color: #625b36; font-weight: 650; cursor: pointer; }
-    .add-task:hover { background: #fff4c8; }
+    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-weight: 650; cursor: pointer; }
+    .add-task:hover { background: #f4eaf3; }
     .notes-footer { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; margin-top: 8px; }
-    .notes-footer label { color: #6f6947; font-size: 12px; font-weight: 650; }
-    .notes-footer input { min-width: 0; padding: 5px 6px; border: 1px solid #e3d99f; border-radius: 7px; background: #fffefa; font-size: 12px; }
-    .save-tasks { margin-left: auto; border: 1px solid #d6ce96; border-radius: 7px; background: #f7efbd; padding: 6px 8px; color: #514b2c; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .save-tasks:hover { background: #f2e79d; }
+    .notes-footer label { color: var(--muted); font-size: 12px; font-weight: 650; }
+    .notes-footer input { min-width: 0; padding: 5px 6px; border: 1px solid #ddcede; border-radius: 7px; background: #fff; font-size: 12px; }
+    .save-tasks { margin-left: auto; border: 1px solid #ddcede; border-radius: 7px; background: #f4eaf3; padding: 6px 8px; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .save-tasks:hover { background: #ead9e9; }
     .timer-card { width: 300px; height: 260px; left: 38px; top: 275px; }
     .timer-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
     .timer-display { font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
-    .timer-input { width: 100%; display: flex; gap: 8px; justify-content: center; align-items: center; color: #68776f; }
-    .timer-input input { width: 58px; padding: 7px; text-align: center; border: 1px solid #dce5df; border-radius: 8px; }
+    .timer-input { width: 100%; display: flex; gap: 8px; justify-content: center; align-items: center; color: var(--muted); }
+    .timer-input input { width: 58px; padding: 7px; text-align: center; border: 1px solid var(--border); border-radius: 8px; }
     .timer-controls { display: flex; gap: 7px; }
-    .timer-controls button { border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 650; }
-    .timer-controls .start { background: #186141; color: white; border-color: #186141; }
+    .timer-controls button { border: 1px solid var(--border); background: #f8f7fa; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 650; }
+    .timer-controls .start { background: var(--primary); color: white; border-color: var(--primary); }
     .pdf-card { width: 310px; height: 340px; }
     .pdf-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 9px; text-align: center; }
     .pdf-school-logo { width: 70px; height: 39px; object-fit: contain; }
-    .file-preview { width: 100%; flex: 1; min-height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: #f4f7f5; color: #718078; }
+    .file-preview { width: 100%; flex: 1; min-height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: #f4f3f8; color: var(--muted); }
     .file-preview img { width: 100%; height: 100%; object-fit: contain; }
     .file-preview iframe { width: 100%; height: 100%; border: 0; background: white; }
     .file-placeholder { display: grid; place-items: center; gap: 6px; font-size: 13px; }
-    .file-placeholder strong { display: grid; place-items: center; width: 46px; height: 56px; border: 2px solid #bdc9c1; border-radius: 7px; color: #537060; background: #fff; font-size: 14px; }
+    .file-placeholder strong { display: grid; place-items: center; width: 46px; height: 56px; border: 2px solid #bcbdd5; border-radius: 7px; color: var(--indigo); background: #fff; font-size: 14px; }
     .pdf-actions { display: flex; gap: 7px; }
-    .pdf-actions button, .pdf-actions a { border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 7px 11px; cursor: pointer; font-weight: 650; text-decoration: none; color: inherit; font-size: 13px; }
-    .pdf-actions .open-pdf { background: #186141; color: white; border-color: #186141; }
+    .pdf-actions button, .pdf-actions a { border: 1px solid var(--border); background: #f8f7fa; border-radius: 8px; padding: 7px 11px; cursor: pointer; font-weight: 650; text-decoration: none; color: inherit; font-size: 13px; }
+    .pdf-actions .open-pdf { background: var(--primary); color: white; border-color: var(--primary); }
     .pdf-upload { display: none; }
     .student-card { width: 330px; height: 310px; }
     .student-body { height: 100%; display: flex; flex-direction: column; gap: 10px; }
-    .student-result { min-height: 82px; display: grid; place-items: center; padding: 8px; border-radius: 10px; background: #edf6f0; color: #185c3b; text-align: center; font-size: var(--display-font-size); font-weight: 750; line-height: 1.05; overflow-wrap: anywhere; }
-    .student-result.spinning { animation: slot-spin .11s linear infinite; background: #e5f2e9; box-shadow: inset 0 0 0 2px #9ac7a8; }
+    .student-result { min-height: 82px; display: grid; place-items: center; padding: 8px; border-radius: 10px; background: #f0eff8; color: #383e80; text-align: center; font-size: var(--display-font-size); font-weight: 750; line-height: 1.05; overflow-wrap: anywhere; }
+    .student-result.spinning { animation: slot-spin .11s linear infinite; background: #e8e7f4; box-shadow: inset 0 0 0 2px #8f8fb5; }
     @keyframes slot-spin { 0% { transform: translateY(-3px); filter: blur(.7px); } 50% { transform: translateY(3px); filter: blur(1.2px); } 100% { transform: translateY(-3px); filter: blur(.7px); } }
-    .student-list { flex: 1; min-height: 60px; width: 100%; resize: none; border: 1px solid #dce5df; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.4; }
+    .student-list { flex: 1; min-height: 60px; width: 100%; resize: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.4; }
     .student-actions { display: flex; gap: 7px; }
-    .student-actions button { flex: 1; border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 8px 10px; cursor: pointer; font-weight: 650; }
-    .student-actions .pick-student { background: #186141; color: white; border-color: #186141; }
-    .student-options { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #60746a; font-size: 12px; }
+    .student-actions button { flex: 1; border: 1px solid var(--border); background: #f8f7fa; border-radius: 8px; padding: 8px 10px; cursor: pointer; font-weight: 650; }
+    .student-actions .pick-student { background: var(--primary); color: white; border-color: var(--primary); }
+    .student-options { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--muted); font-size: 12px; }
     .student-options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-    .student-options input { accent-color: #186141; }
-    .student-reset { margin-left: auto; border: 1px solid #dbe5de; background: #f7faf8; border-radius: 7px; padding: 5px 8px; cursor: pointer; color: #60746a; font-size: 12px; }
-    .student-picked { min-height: 24px; max-height: 42px; overflow: auto; color: #718078; font-size: 12px; line-height: 1.35; }
+    .student-options input { accent-color: var(--primary); }
+    .student-reset { margin-left: auto; border: 1px solid var(--border); background: #f8f7fa; border-radius: 7px; padding: 5px 8px; cursor: pointer; color: var(--muted); font-size: 12px; }
+    .student-picked { min-height: 24px; max-height: 42px; overflow: auto; color: var(--muted); font-size: 12px; line-height: 1.35; }
     .student-picked span { text-decoration: line-through; opacity: .7; }
     .student-file { display: none; }
     .resize-handle { position: absolute; width: 16px; height: 16px; right: 2px; bottom: 2px; cursor: nwse-resize; touch-action: none; }
-    .resize-handle::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid #9aaba1; border-bottom: 2px solid #9aaba1; }
-    .toast { position: fixed; z-index: 30; bottom: 18px; left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: #183d2b; color: #fff; border-radius: 9px; padding: 10px 14px; font-size: 13px; transition: .2s; }
+    .resize-handle::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid #8f8fb5; border-bottom: 2px solid #8f8fb5; }
+    .toast { position: fixed; z-index: 30; bottom: 18px; left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: var(--primary); color: #fff; border-radius: 9px; padding: 10px 14px; font-size: 13px; transition: .2s; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid #a84d97; outline-offset: 2px; }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     body.fullscreen .topbar { display: flex; }
     body.fullscreen #board { height: calc(100vh - 64px); }
@@ -110,7 +112,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><img class="brand-mark" src="schul-logo.png" alt="Schullogo"> Gerbsch</div>
+    <div class="brand"><img class="brand-mark" src="schul-logo.png" alt="Schullogo"> Unterrichtsboard <span class="brand-credit">von dgerbsch</span></div>
     <nav class="toolbar" aria-label="Widgets hinzufügen">
       <button class="tool" data-add="clock"><span>◷</span>Uhr</button>
       <button class="tool" data-add="notes"><span>▤</span>Aufgabenzettel</button>
