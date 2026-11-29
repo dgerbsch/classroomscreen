@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f0ed">
+  <title>Unterrichtsboard</title>
+  <style>
+    :root { --display-font-size: clamp(42px, 5vw, 64px); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17241f; background: #e9f0ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; overflow: hidden; }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    .topbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #fff; border-bottom: 1px solid #dbe3df; position: relative; z-index: 10; }
+    .brand { font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin-right: auto; display: flex; align-items: center; gap: 10px; }
+    .brand-mark { width: 54px; height: 34px; object-fit: contain; }
+    .toolbar { display: flex; gap: 7px; }
+    .tool, .action { border: 1px solid #d8e1dc; background: #fff; border-radius: 9px; padding: 8px 11px; cursor: pointer; font-weight: 620; }
+    .tool:hover, .action:hover { background: #f2f7f4; border-color: #b9cec2; }
+    .tool span { margin-right: 5px; }
+    .action.primary { background: #186141; border-color: #186141; color: #fff; }
+    .action.primary:hover { background: #104b31; }
+    .save-state { color: #60746a; font-size: 12px; white-space: nowrap; }
+    #board { position: relative; height: calc(100vh - 64px); overflow: hidden; background-color: #e9f0ed; background-image: radial-gradient(#c9d7d0 0.75px, transparent .75px); background-size: 22px 22px; }
+    .card { position: absolute; min-width: 220px; min-height: 145px; border: 1px solid #dbe4de; border-radius: 15px; background: #fff; box-shadow: 0 12px 28px #203b2d14, 0 2px 5px #203b2d0a; display: flex; flex-direction: column; overflow: hidden; }
+    .card.selected { outline: 2px solid #53a77c; outline-offset: 2px; }
+    .card-head { min-height: 43px; display: flex; align-items: center; padding: 0 12px 0 15px; border-bottom: 1px solid #edf1ee; cursor: grab; user-select: none; touch-action: none; }
+    .card-head:active { cursor: grabbing; }
+    .card-title { flex: 1; font-weight: 730; font-size: 13px; letter-spacing: .1px; }
+    .card-tools { display: flex; gap: 3px; }
+    .icon-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: #708078; }
+    .icon-btn:hover { background: #eef4f0; color: #1c6945; }
+    .card-body { flex: 1; min-height: 0; padding: 14px; }
+    .clock-card { width: 300px; height: 205px; left: 38px; top: 35px; }
+    .clock-face { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+    .clock-time { font-variant-numeric: tabular-nums; font-size: var(--display-font-size); font-weight: 680; letter-spacing: -3px; line-height: 1; }
+    .clock-date { color: #738078; font-size: 14px; }
+    .notes-card { width: 350px; height: 300px; left: 370px; top: 35px; background: #fffdf1; }
+    .notes-card .card-head { background: #fff8cf; border-bottom-color: #f5edc5; }
+    .notes-card .card-body { padding: 12px 15px; display: flex; flex-direction: column; }
+    .notes-title { flex: 0 0 auto; width: 100%; padding: 2px 0 7px; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 750; color: #3d3b2a; }
+    .task-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 3px 2px 8px 0; }
+    .task-row { display: flex; align-items: flex-start; gap: 10px; color: #474537; font-size: var(--display-font-size); line-height: 1.2; }
+    .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: .2em 0 0; accent-color: #397a54; cursor: pointer; }
+    .task-row input[type="text"] { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+    .task-row.done input[type="text"] { text-decoration: line-through; opacity: .55; }
+    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #e3d99f; border-radius: 8px; background: #fffbea; padding: 6px 10px; color: #625b36; font-weight: 650; cursor: pointer; }
+    .add-task:hover { background: #fff4c8; }
+    .notes-footer { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; margin-top: 8px; }
+    .notes-footer label { color: #6f6947; font-size: 12px; font-weight: 650; }
+    .notes-footer input { min-width: 0; padding: 5px 6px; border: 1px solid #e3d99f; border-radius: 7px; background: #fffefa; font-size: 12px; }
+    .save-tasks { margin-left: auto; border: 1px solid #d6ce96; border-radius: 7px; background: #f7efbd; padding: 6px 8px; color: #514b2c; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .save-tasks:hover { background: #f2e79d; }
+    .timer-card { width: 300px; height: 260px; left: 38px; top: 275px; }
+    .timer-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    .timer-display { font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+    .timer-input { width: 100%; display: flex; gap: 8px; justify-content: center; align-items: center; color: #68776f; }
+    .timer-input input { width: 58px; padding: 7px; text-align: center; border: 1px solid #dce5df; border-radius: 8px; }
+    .timer-controls { display: flex; gap: 7px; }
+    .timer-controls button { border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 650; }
+    .timer-controls .start { background: #186141; color: white; border-color: #186141; }
+    .pdf-card { width: 310px; height: 340px; }
+    .pdf-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 9px; text-align: center; }
+    .pdf-school-logo { width: 70px; height: 39px; object-fit: contain; }
+    .file-preview { width: 100%; flex: 1; min-height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: #f4f7f5; color: #718078; }
+    .file-preview img { width: 100%; height: 100%; object-fit: contain; }
+    .file-preview iframe { width: 100%; height: 100%; border: 0; background: white; }
+    .file-placeholder { display: grid; place-items: center; gap: 6px; font-size: 13px; }
+    .file-placeholder strong { display: grid; place-items: center; width: 46px; height: 56px; border: 2px solid #bdc9c1; border-radius: 7px; color: #537060; background: #fff; font-size: 14px; }
+    .pdf-actions { display: flex; gap: 7px; }
+    .pdf-actions button, .pdf-actions a { border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 7px 11px; cursor: pointer; font-weight: 650; text-decoration: none; color: inherit; font-size: 13px; }
+    .pdf-actions .open-pdf { background: #186141; color: white; border-color: #186141; }
+    .pdf-upload { display: none; }
+    .student-card { width: 330px; height: 310px; }
+    .student-body { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .student-result { min-height: 82px; display: grid; place-items: center; padding: 8px; border-radius: 10px; background: #edf6f0; color: #185c3b; text-align: center; font-size: var(--display-font-size); font-weight: 750; line-height: 1.05; overflow-wrap: anywhere; }
+    .student-result.spinning { animation: slot-spin .11s linear infinite; background: #e5f2e9; box-shadow: inset 0 0 0 2px #9ac7a8; }
+    @keyframes slot-spin { 0% { transform: translateY(-3px); filter: blur(.7px); } 50% { transform: translateY(3px); filter: blur(1.2px); } 100% { transform: translateY(-3px); filter: blur(.7px); } }
+    .student-list { flex: 1; min-height: 60px; width: 100%; resize: none; border: 1px solid #dce5df; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.4; }
+    .student-actions { display: flex; gap: 7px; }
+    .student-actions button { flex: 1; border: 1px solid #dbe5de; background: #f7faf8; border-radius: 8px; padding: 8px 10px; cursor: pointer; font-weight: 650; }
+    .student-actions .pick-student { background: #186141; color: white; border-color: #186141; }
+    .student-options { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #60746a; font-size: 12px; }
+    .student-options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .student-options input { accent-color: #186141; }
+    .student-reset { margin-left: auto; border: 1px solid #dbe5de; background: #f7faf8; border-radius: 7px; padding: 5px 8px; cursor: pointer; color: #60746a; font-size: 12px; }
+    .student-picked { min-height: 24px; max-height: 42px; overflow: auto; color: #718078; font-size: 12px; line-height: 1.35; }
+    .student-picked span { text-decoration: line-through; opacity: .7; }
+    .student-file { display: none; }
+    .resize-handle { position: absolute; width: 16px; height: 16px; right: 2px; bottom: 2px; cursor: nwse-resize; touch-action: none; }
+    .resize-handle::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid #9aaba1; border-bottom: 2px solid #9aaba1; }
+    .toast { position: fixed; z-index: 30; bottom: 18px; left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: #183d2b; color: #fff; border-radius: 9px; padding: 10px 14px; font-size: 13px; transition: .2s; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    body.fullscreen .topbar { display: flex; }
+    body.fullscreen #board { height: calc(100vh - 64px); }
+    @media (max-width: 700px) {
+      body { overflow: auto; }
+      .topbar { height: auto; min-height: 60px; padding: 10px 12px; flex-wrap: wrap; }
+      .brand { width: 100%; }
+      .toolbar { flex-wrap: wrap; }
+      #board { min-height: calc(100vh - 110px); height: auto; overflow: auto; }
+      .card { position: relative; left: auto !important; top: auto !important; width: min(100% - 28px, 450px) !important; height: 245px !important; margin: 16px auto; }
+      .notes-card { height: 300px !important; }
+      .student-card { height: 310px !important; }
+      .pdf-card { height: 340px !important; }
+      .resize-handle { display: none; }
+      .save-state { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="brand-mark" src="schul-logo.png" alt="Schullogo"> Gerbsch</div>
+    <nav class="toolbar" aria-label="Widgets hinzufügen">
+      <button class="tool" data-add="clock"><span>◷</span>Uhr</button>
+      <button class="tool" data-add="notes"><span>▤</span>Aufgabenzettel</button>
+      <button class="tool" data-add="timer"><span>◴</span>Timer</button>
+      <button class="tool" data-add="pdf"><span>▣</span>Datei</button>
+      <button class="tool" data-add="student"><span>🎲</span>Schüler</button>
+    </nav>
+    <span class="save-state" id="saveState">Lokal gespeichert</span>
+    <button class="action" id="reset">Zurücksetzen</button>
+    <button class="action primary" id="fullscreen">⛶ Vollbild</button>
+  </header>
+  <main id="board" aria-label="Unterrichtsboard"></main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const KEY = 'unterrichtsboard-v2';
+      const GRID = 22;
+      const board = document.querySelector('#board');
+      const toast = document.querySelector('#toast');
+      const saveState = document.querySelector('#saveState');
+      let toastTimeout;
+      let timerInterval;
+      let state = loadState();
+      let pdfDbPromise;
+      const fileUrls = new Map();
+
+      function snap(value) { return Math.max(0, Math.round(value / GRID) * GRID); }
+      function defaults() {
+        return { widgets: [
+          { id: id(), type: 'clock', x: snap(38), y: snap(35), w: 300, h: 205 }
+        ] };
+      }
+      function id() { return (globalThis.crypto?.randomUUID?.() || `w-${Date.now()}-${Math.random().toString(16).slice(2)}`); }
+      function localDateValue(date = new Date()) {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      }
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(KEY));
+          if (saved && Array.isArray(saved.widgets)) {
+            saved.widgets.forEach(w => { w.x = snap(Number(w.x) || 0); w.y = snap(Number(w.y) || 0); });
+            saved.widgets.filter(w => w.type === 'student').forEach(w => {
+              w.names ||= [];
+              w.originalNames ||= [...w.names];
+              w.pickedNames ||= [];
+              w.strikePicked = w.strikePicked !== false;
+            });
+            saved.widgets.filter(w => w.type === 'notes').forEach(w => {
+              if (!Array.isArray(w.tasks)) w.tasks = (w.text || '').split('\n').filter(line => line.trim()).map(text => ({ text: text.replace(/^[-*]\s*/, ''), done: false }));
+              w.date ||= localDateValue();
+              delete w.text;
+            });
+            return saved;
+          }
+        } catch {}
+        return defaults();
+      }
+      function persist() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); saveState.textContent = 'Lokal gespeichert'; }
+        catch { saveState.textContent = 'Speichern nicht möglich'; }
+      }
+      function pdfDb() {
+        if (!pdfDbPromise) pdfDbPromise = new Promise((resolve, reject) => {
+          const request = indexedDB.open('unterrichtsboard-dateien', 1);
+          request.onupgradeneeded = () => request.result.createObjectStore('pdfs');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return pdfDbPromise;
+      }
+      async function savePdf(key, file) {
+        const db = await pdfDb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('pdfs', 'readwrite');
+          tx.objectStore('pdfs').put(file, key);
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+      }
+      async function readPdf(key) {
+        const db = await pdfDb();
+        return new Promise((resolve, reject) => {
+          const request = db.transaction('pdfs', 'readonly').objectStore('pdfs').get(key);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+      function notify(message) {
+        toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+      function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]); }
+      function header(title) {
+        return `<div class="card-head"><span class="card-title">${title}</span><div class="card-tools"><button class="icon-btn duplicate" title="Kopieren" aria-label="Kopieren">⧉</button><button class="icon-btn remove" title="Entfernen" aria-label="Entfernen">×</button></div></div>`;
+      }
+      function render() {
+        fileUrls.forEach(url => URL.revokeObjectURL(url));
+        fileUrls.clear();
+        board.innerHTML = '';
+        state.widgets.forEach(widget => {
+          const card = document.createElement('section');
+          card.className = `card ${widget.type}-card`;
+          card.dataset.id = widget.id;
+          card.style.left = `${widget.x}px`; card.style.top = `${widget.y}px`;
+          card.style.width = `${widget.w}px`; card.style.height = `${widget.h}px`;
+          let body = '';
+          if (widget.type === 'clock') body = `<div class="card-body"><div class="clock-face"><div class="clock-time" data-clock-time>--:--:--</div><div class="clock-date" data-clock-date></div></div></div>`;
+          if (widget.type === 'notes') {
+            widget.tasks ||= [];
+            widget.date ||= localDateValue();
+            const rows = widget.tasks.map((task, index) => `<label class="task-row ${task.done ? 'done' : ''}"><input type="checkbox" data-task-check="${index}" ${task.done ? 'checked' : ''} aria-label="Aufgabe ${index + 1} erledigt"><input type="text" spellcheck="false" autocorrect="off" autocomplete="off" data-task-text="${index}" value="${escapeHtml(task.text)}" placeholder="Aufgabe eingeben" aria-label="Aufgabe ${index + 1}"></label>`).join('');
+            body = `<div class="card-body"><input class="notes-title" spellcheck="false" autocorrect="off" autocomplete="off" aria-label="Titel des Aufgabenzettels" value="${escapeHtml(widget.title || '')}" placeholder="Überschrift"><div class="task-list">${rows}</div><button class="add-task" type="button">＋ Aufgabe hinzufügen</button><div class="notes-footer"><label for="task-date-${widget.id}">Datum</label><input type="date" id="task-date-${widget.id}" data-task-date value="${escapeHtml(widget.date)}"><button class="save-tasks" type="button">Textdatei speichern</button></div></div>`;
+          }
+          if (widget.type === 'timer') body = `<div class="card-body"><div class="timer-body"><div class="timer-display" data-timer>10:00</div><label class="timer-input">Minuten <input data-minutes type="number" min="0" max="999" value="${Math.floor((widget.seconds || 0) / 60)}"> Sek. <input data-seconds type="number" min="0" max="59" value="${(widget.seconds || 0) % 60}"></label><div class="timer-controls"><button class="start" data-timer-toggle>Start</button><button data-timer-reset>Zurücksetzen</button></div></div></div>`;
+          if (widget.type === 'pdf') {
+            const preview = !widget.fileKey
+              ? '<div class="file-placeholder"><strong>DATEI</strong><span>Datei auswählen, z. B. einen QR-Code</span></div>'
+              : (widget.fileType || '').startsWith('image/')
+                ? `<img data-file-preview alt="Vorschau: ${escapeHtml(widget.fileName || 'Datei')}">`
+                : widget.fileType === 'application/pdf'
+                  ? '<iframe data-file-preview title="PDF-Vorschau"></iframe>'
+                  : `<div class="file-placeholder"><strong>${escapeHtml((widget.fileName || 'Datei').split('.').pop().slice(0, 5).toUpperCase())}</strong><span>Vorschau nicht verfügbar</span></div>`;
+            const downloadable = widget.fileKey ? '<a class="download-file" download>Herunterladen</a>' : '';
+            body = `<div class="card-body"><div class="pdf-body"><div class="file-preview">${preview}</div><div class="pdf-actions"><button class="choose-pdf" type="button">Datei auswählen</button>${downloadable}</div><input class="pdf-upload" type="file" aria-label="Datei auswählen"></div></div>`;
+          }
+          if (widget.type === 'student') {
+            widget.originalNames ||= [...(widget.names || [])];
+            widget.pickedNames ||= [];
+            widget.strikePicked = widget.strikePicked === true;
+            const picked = widget.pickedNames.map(name => `<span>${escapeHtml(name)}</span>`).join(', ');
+            body = `<div class="card-body"><div class="student-body"><div class="student-result">${escapeHtml(widget.selected || 'Noch niemand ausgewählt')}</div><textarea class="student-list" spellcheck="false" autocorrect="off" aria-label="Schülerliste, ein Name pro Zeile" placeholder="Schülerliste laden oder Namen hier eintragen">${escapeHtml((widget.names || []).join('\n'))}</textarea><div class="student-picked" aria-label="Bereits ausgewählte Schüler">${picked}</div><div class="student-options"><label><input class="strike-picked" type="checkbox" ${widget.strikePicked ? 'checked' : ''}> Gewählte streichen</label><button class="student-reset" type="button">Liste zurücksetzen</button></div><div class="student-actions"><button class="load-students" type="button">Liste laden</button><button class="pick-student" type="button">Zufall auswählen</button></div><input class="student-file" type="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Schülerliste auswählen"></div></div>`;
+          }
+          const title = ({ clock: 'Uhr', notes: 'Aufgabenzettel', timer: 'Timer', pdf: 'Datei', student: 'Schülerauswahl' })[widget.type] || 'Widget';
+          card.innerHTML = header(escapeHtml(title)) + body + '<div class="resize-handle" title="Größe ändern"></div>';
+          board.append(card);
+          wireCard(card, widget);
+        });
+        updateClocks(); updateTimers();
+      }
+      function wireCard(card, widget) {
+        card.querySelector('.card-head').addEventListener('pointerdown', event => {
+          if (event.target.closest('button')) return;
+          if (matchMedia('(max-width: 700px)').matches) return;
+          const startX = event.clientX, startY = event.clientY, originX = widget.x, originY = widget.y;
+          card.setPointerCapture(event.pointerId);
+          const move = e => {
+            widget.x = snap(originX + e.clientX - startX);
+            widget.y = snap(originY + e.clientY - startY);
+            card.style.left = `${widget.x}px`; card.style.top = `${widget.y}px`;
+          };
+          const up = () => { card.removeEventListener('pointermove', move); card.removeEventListener('pointerup', up); persist(); };
+          card.addEventListener('pointermove', move); card.addEventListener('pointerup', up);
+        });
+        card.querySelector('.resize-handle').addEventListener('pointerdown', event => {
+          event.preventDefault(); event.stopPropagation();
+          const sx = event.clientX, sy = event.clientY, sw = widget.w, sh = widget.h;
+          const move = e => {
+            widget.w = Math.max(220, snap(widget.x + Math.max(220, sw + e.clientX - sx)) - widget.x);
+            widget.h = Math.max(145, snap(widget.y + Math.max(145, sh + e.clientY - sy)) - widget.y);
+            card.style.width = `${widget.w}px`; card.style.height = `${widget.h}px`;
+          };
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); persist(); };
+          window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+        });
+        card.querySelector('.remove').addEventListener('click', () => { state.widgets = state.widgets.filter(item => item.id !== widget.id); persist(); render(); });
+        card.querySelector('.duplicate').addEventListener('click', () => {
+          const copy = { ...widget, id: id(), x: widget.x + 28, y: widget.y + 28, running: false, endAt: null };
+          if (widget.type === 'timer') copy.remaining = widget.seconds;
+          state.widgets.push(copy); persist(); render();
+        });
+        if (widget.type === 'notes') {
+          card.querySelector('.notes-title').addEventListener('input', e => { widget.title = e.target.value; persist(); });
+          card.querySelector('[data-task-date]').addEventListener('change', e => { widget.date = e.target.value || localDateValue(); persist(); });
+          card.querySelector('.save-tasks').addEventListener('click', () => exportTasks(widget));
+          card.querySelectorAll('[data-task-text]').forEach(input => input.addEventListener('input', e => {
+            widget.tasks[Number(e.target.dataset.taskText)].text = e.target.value; persist();
+          }));
+          card.querySelectorAll('[data-task-check]').forEach(input => input.addEventListener('change', e => {
+            const index = Number(e.target.dataset.taskCheck); widget.tasks[index].done = e.target.checked;
+            e.target.closest('.task-row').classList.toggle('done', e.target.checked); persist();
+          }));
+          card.querySelector('.add-task').addEventListener('click', () => {
+            widget.tasks.push({ text: '', done: false }); persist(); render();
+            const newInput = board.querySelector(`[data-id="${CSS.escape(widget.id)}"] [data-task-text="${widget.tasks.length - 1}"]`);
+            newInput?.focus();
+          });
+        }
+        if (widget.type === 'timer') wireTimer(card, widget);
+        if (widget.type === 'pdf') wireFile(card, widget);
+        if (widget.type === 'student') wireStudent(card, widget);
+      }
+      function exportTasks(widget) {
+        const [year, month, day] = (widget.date || localDateValue()).split('-');
+        const formattedDate = `${day}.${month}.${year}`;
+        const tasks = (widget.tasks || []).map(task => task.text.trim()).filter(Boolean);
+        const contents = `**Datum:** ${formattedDate}\n**Aufgaben:**\n${tasks.map(task => `- ${task}`).join('\n')}`;
+        const file = new Blob([contents], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url; link.download = `Hausaufgaben_${year}-${month}-${day}.txt`;
+        document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        notify('Aufgaben als Textdatei gespeichert.');
+      }
+      function wireStudent(card, widget) {
+        const list = card.querySelector('.student-list');
+        const filePicker = card.querySelector('.student-file');
+        const pickedView = card.querySelector('.student-picked');
+        const updatePickedView = () => {
+          pickedView.innerHTML = (widget.pickedNames || []).map(name => `<span>${escapeHtml(name)}</span>`).join(', ');
+        };
+        const strikeName = name => {
+          if (!widget.pickedNames.includes(name)) widget.pickedNames.push(name);
+          widget.names = widget.names.filter(candidate => candidate !== name);
+          list.value = widget.names.join('\n');
+          updatePickedView();
+        };
+        const saveNames = () => {
+          widget.names = list.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+          widget.originalNames = [...widget.names];
+          widget.pickedNames = [];
+          widget.selected = '';
+          updatePickedView();
+          persist();
+        };
+        list.addEventListener('input', saveNames);
+        card.querySelector('.strike-picked').addEventListener('change', event => {
+          widget.strikePicked = event.target.checked;
+          if (widget.strikePicked && widget.selected) {
+            strikeName(widget.selected);
+          } else if (!widget.strikePicked) {
+            widget.names = [...(widget.originalNames || [])];
+            widget.pickedNames = [];
+            list.value = widget.names.join('\n');
+            updatePickedView();
+          }
+          persist();
+        });
+        card.querySelector('.student-reset').addEventListener('click', () => {
+          widget.names = [...(widget.originalNames || [])];
+          widget.pickedNames = [];
+          widget.selected = '';
+          list.value = widget.names.join('\n');
+          card.querySelector('.student-result').textContent = 'Noch niemand ausgewählt';
+          updatePickedView();
+          persist();
+          notify('Die Schülerliste wurde zurückgesetzt.');
+        });
+        card.querySelector('.load-students').addEventListener('click', () => filePicker.click());
+        filePicker.addEventListener('change', async () => {
+          const file = filePicker.files?.[0]; if (!file) return;
+          try {
+            const content = await file.text();
+            widget.names = content.split(/\r?\n/).flatMap(line => line.includes(';') ? line.split(';') : line.includes(',') ? line.split(',') : [line]).map(name => name.trim()).filter(Boolean);
+            widget.originalNames = [...widget.names];
+            widget.pickedNames = [];
+            widget.fileName = file.name; widget.selected = '';
+            persist(); render(); notify(`${widget.names.length} Namen lokal übernommen.`);
+          } catch { notify('Die Schülerliste konnte nicht gelesen werden.'); }
+        });
+        card.querySelector('.pick-student').addEventListener('click', event => {
+          if (!widget.names.length) { notify('Lade zuerst eine Schülerliste oder trage Namen ein.'); return; }
+          let candidates = widget.names;
+          const target = candidates[Math.floor(Math.random() * candidates.length)];
+          const result = card.querySelector('.student-result');
+          const button = event.currentTarget;
+          button.disabled = true;
+          result.classList.add('spinning');
+          let tick = 0;
+          const reel = setInterval(() => {
+            result.textContent = widget.names[Math.floor(Math.random() * widget.names.length)];
+            tick++;
+            if (tick >= 24) {
+              clearInterval(reel);
+              widget.selected = target;
+              result.textContent = target;
+              result.classList.remove('spinning');
+              button.disabled = false;
+              if (widget.strikePicked) strikeName(target);
+              persist();
+            }
+          }, 75);
+        });
+      }
+      function wireFile(card, widget) {
+        const picker = card.querySelector('.pdf-upload');
+        card.querySelector('.choose-pdf').addEventListener('click', () => picker.click());
+        picker.addEventListener('change', async () => {
+          const file = picker.files?.[0]; if (!file) return;
+          const key = widget.fileKey || id();
+          try {
+            await savePdf(key, file);
+            widget.fileKey = key;
+            widget.fileName = file.name;
+            widget.fileType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : '');
+            persist(); render(); notify('Datei lokal gespeichert.');
+          } catch { notify('Die Datei konnte lokal nicht gespeichert werden.'); }
+        });
+        if (widget.fileKey) readPdf(widget.fileKey).then(file => {
+          if (!file || !card.isConnected) return;
+          if (!widget.fileType) widget.fileType = file.type || '';
+          const url = URL.createObjectURL(file);
+          fileUrls.set(widget.id, url);
+          const preview = card.querySelector('[data-file-preview]');
+          if (preview) preview.src = url;
+          const download = card.querySelector('.download-file');
+          if (download) { download.href = url; download.download = widget.fileName || 'datei'; }
+        }).catch(() => notify('Datei nicht gefunden. Bitte erneut auswählen.'));
+      }
+      function wireTimer(card, widget) {
+        const mins = card.querySelector('[data-minutes]'), secs = card.querySelector('[data-seconds]');
+        const commitDuration = () => {
+          widget.seconds = Math.max(0, Number(mins.value || 0) * 60 + Math.min(59, Number(secs.value || 0)));
+          widget.remaining = widget.seconds; widget.running = false; widget.endAt = null; persist(); updateTimers();
+        };
+        mins.addEventListener('change', commitDuration); secs.addEventListener('change', commitDuration);
+        card.querySelector('[data-timer-toggle]').addEventListener('click', () => {
+          if (widget.running) { widget.remaining = Math.max(0, Math.ceil((widget.endAt - Date.now()) / 1000)); widget.running = false; widget.endAt = null; }
+          else if (widget.remaining > 0) { widget.running = true; widget.endAt = Date.now() + widget.remaining * 1000; }
+          persist(); updateTimers();
+        });
+        card.querySelector('[data-timer-reset]').addEventListener('click', () => { widget.running = false; widget.endAt = null; widget.remaining = widget.seconds; persist(); updateTimers(); });
+      }
+      function format(seconds) { const s = Math.max(0, seconds); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+      function updateTimers() {
+        state.widgets.filter(w => w.type === 'timer').forEach(w => {
+          const card = board.querySelector(`[data-id="${CSS.escape(w.id)}"]`); if (!card) return;
+          const remaining = w.running ? Math.max(0, Math.ceil((w.endAt - Date.now()) / 1000)) : w.remaining;
+          card.querySelector('[data-timer]').textContent = format(remaining);
+          const toggle = card.querySelector('[data-timer-toggle]'); toggle.textContent = w.running ? 'Pause' : 'Start';
+          if (w.running && remaining === 0) { w.running = false; w.remaining = 0; w.endAt = null; persist(); notify('Die Zeit ist abgelaufen.'); }
+        });
+      }
+      function updateClocks() {
+        const now = new Date();
+        const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
+        const date = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+        board.querySelectorAll('[data-clock-time]').forEach(el => el.textContent = time);
+        board.querySelectorAll('[data-clock-date]').forEach(el => el.textContent = date);
+      }
+      function addWidget(type) {
+        const offset = state.widgets.length * 24;
+        const base = { id: id(), type, x: snap(35 + offset), y: snap(30 + offset), w: type === 'notes' ? 350 : type === 'pdf' ? 310 : type === 'student' ? 330 : 300, h: type === 'clock' ? 205 : type === 'notes' ? 300 : type === 'pdf' ? 340 : type === 'student' ? 310 : 260 };
+        if (type === 'notes') Object.assign(base, { title: 'Aufgaben', tasks: [] });
+        if (type === 'timer') Object.assign(base, { seconds: 600, remaining: 600, running: false, endAt: null });
+        if (type === 'student') Object.assign(base, { names: [], originalNames: [], pickedNames: [], strikePicked: true, selected: '', fileName: '' });
+        state.widgets.push(base); persist(); render();
+      }
+      document.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => addWidget(button.dataset.add)));
+      document.querySelector('#fullscreen').addEventListener('click', async () => {
+        try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }
+        catch { notify('Vollbild wird von diesem Browser nicht unterstützt.'); }
+      });
+      document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fullscreen', Boolean(document.fullscreenElement)));
+      document.querySelector('#reset').addEventListener('click', () => {
+        if (!confirm('Board wirklich auf die Startansicht zurücksetzen? Deine gespeicherten Zettel und Einstellungen werden gelöscht.')) return;
+        state = defaults(); persist(); render(); notify('Startansicht wiederhergestellt.');
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && document.fullscreenElement) document.exitFullscreen();
+        if (event.key.toLowerCase() === 'f' && !event.target.matches('input, textarea')) document.querySelector('#fullscreen').click();
+      });
+      render();
+      setInterval(() => { updateClocks(); updateTimers(); }, 250);
+    })();
+  </script>
+</body>
+</html>
