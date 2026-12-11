@@ -88,6 +88,12 @@
     .student-picked { min-height: 24px; max-height: 42px; overflow: auto; color: var(--muted); font-size: 12px; line-height: 1.35; }
     .student-picked span { text-decoration: line-through; opacity: .7; }
     .student-file { display: none; }
+    .qr-card { width: 310px; height: 360px; }
+    .qr-body { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .qr-url { flex: 0 0 auto; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+    .qr-preview { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+    .qr-preview svg { display: block; width: 100%; height: 100%; }
+    .qr-placeholder { color: var(--muted); font-size: 13px; text-align: center; }
     .resize-handle { position: absolute; width: 16px; height: 16px; right: 2px; bottom: 2px; cursor: nwse-resize; touch-action: none; }
     .resize-handle::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid #8f8fb5; border-bottom: 2px solid #8f8fb5; }
     .toast { position: fixed; z-index: 30; bottom: 18px; left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: var(--primary); color: #fff; border-radius: 9px; padding: 10px 14px; font-size: 13px; transition: .2s; }
@@ -119,6 +125,7 @@
       <button class="tool" data-add="timer"><span>◴</span>Timer</button>
       <button class="tool" data-add="pdf"><span>▣</span>Datei</button>
       <button class="tool" data-add="student"><span>🎲</span>Schüler</button>
+      <button class="tool" data-add="qr"><span>▦</span>QR-Code</button>
     </nav>
     <span class="save-state" id="saveState">Lokal gespeichert</span>
     <button class="action" id="reset">Zurücksetzen</button>
@@ -127,6 +134,7 @@
   <main id="board" aria-label="Unterrichtsboard"></main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     (() => {
       const KEY = 'unterrichtsboard-v2';
@@ -245,7 +253,8 @@
             const picked = widget.pickedNames.map(name => `<span>${escapeHtml(name)}</span>`).join(', ');
             body = `<div class="card-body"><div class="student-body"><div class="student-result">${escapeHtml(widget.selected || 'Noch niemand ausgewählt')}</div><textarea class="student-list" spellcheck="false" autocorrect="off" aria-label="Schülerliste, ein Name pro Zeile" placeholder="Schülerliste laden oder Namen hier eintragen">${escapeHtml((widget.names || []).join('\n'))}</textarea><div class="student-picked" aria-label="Bereits ausgewählte Schüler">${picked}</div><div class="student-options"><label><input class="strike-picked" type="checkbox" ${widget.strikePicked ? 'checked' : ''}> Gewählte streichen</label><button class="student-reset" type="button">Liste zurücksetzen</button></div><div class="student-actions"><button class="load-students" type="button">Liste laden</button><button class="pick-student" type="button">Zufall auswählen</button></div><input class="student-file" type="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Schülerliste auswählen"></div></div>`;
           }
-          const title = ({ clock: 'Uhr', notes: 'Aufgabenzettel', timer: 'Timer', pdf: 'Datei', student: 'Schülerauswahl' })[widget.type] || 'Widget';
+          if (widget.type === 'qr') body = `<div class="card-body"><div class="qr-body"><input class="qr-url" type="url" aria-label="URL für den QR-Code" placeholder="https://beispiel.de" value="${escapeHtml(widget.url || '')}"><div class="qr-preview" aria-live="polite"><span class="qr-placeholder">URL eingeben, um einen QR-Code zu erstellen</span></div></div></div>`;
+          const title = ({ clock: 'Uhr', notes: 'Aufgabenzettel', timer: 'Timer', pdf: 'Datei', student: 'Schülerauswahl', qr: 'QR-Code' })[widget.type] || 'Widget';
           card.innerHTML = header(escapeHtml(title)) + body + '<div class="resize-handle" title="Größe ändern"></div>';
           board.append(card);
           wireCard(card, widget);
@@ -303,6 +312,49 @@
         if (widget.type === 'timer') wireTimer(card, widget);
         if (widget.type === 'pdf') wireFile(card, widget);
         if (widget.type === 'student') wireStudent(card, widget);
+        if (widget.type === 'qr') wireQr(card, widget);
+      }
+      function wireQr(card, widget) {
+        const input = card.querySelector('.qr-url');
+        const preview = card.querySelector('.qr-preview');
+        const generate = () => {
+          const value = input.value.trim();
+          widget.url = value;
+          persist();
+          preview.replaceChildren();
+          if (!value) {
+            preview.innerHTML = '<span class="qr-placeholder">URL eingeben, um einen QR-Code zu erstellen</span>';
+            return;
+          }
+          let url;
+          try { url = new URL(value); }
+          catch {
+            preview.innerHTML = '<span class="qr-placeholder">Bitte eine gültige URL eingeben</span>';
+            return;
+          }
+          if (!['http:', 'https:'].includes(url.protocol)) {
+            preview.innerHTML = '<span class="qr-placeholder">Bitte eine URL mit http:// oder https:// eingeben</span>';
+            return;
+          }
+          if (typeof qrcode !== 'function') {
+            preview.innerHTML = '<span class="qr-placeholder">QR-Code-Bibliothek nicht verfügbar. Prüfe die Internetverbindung.</span>';
+            notify('QR-Code konnte nicht erstellt werden. Prüfe die Internetverbindung.');
+            return;
+          }
+          try {
+            const qr = qrcode(0, 'M');
+            qr.addData(url.href);
+            qr.make();
+            const svg = new DOMParser().parseFromString(qr.createSvgTag({ scalable: true, margin: 2 }), 'image/svg+xml').documentElement;
+            svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+            preview.replaceChildren(document.importNode(svg, true));
+          } catch {
+            preview.innerHTML = '<span class="qr-placeholder">QR-Code konnte nicht erstellt werden. Prüfe die URL.</span>';
+            notify('QR-Code konnte nicht erstellt werden. Die URL ist möglicherweise zu lang.');
+          }
+        };
+        input.addEventListener('input', generate);
+        if (widget.url) generate();
       }
       function exportTasks(widget) {
         const [year, month, day] = (widget.date || localDateValue()).split('-');
@@ -455,7 +507,7 @@
       }
       function addWidget(type) {
         const offset = state.widgets.length * 24;
-        const base = { id: id(), type, x: snap(35 + offset), y: snap(30 + offset), w: type === 'notes' ? 350 : type === 'pdf' ? 310 : type === 'student' ? 330 : 300, h: type === 'clock' ? 205 : type === 'notes' ? 300 : type === 'pdf' ? 340 : type === 'student' ? 310 : 260 };
+        const base = { id: id(), type, x: snap(35 + offset), y: snap(30 + offset), w: type === 'notes' ? 350 : type === 'pdf' || type === 'qr' ? 310 : type === 'student' ? 330 : 300, h: type === 'clock' ? 205 : type === 'notes' ? 300 : type === 'pdf' ? 340 : type === 'qr' ? 360 : type === 'student' ? 310 : 260 };
         if (type === 'notes') Object.assign(base, { title: 'Aufgaben', tasks: [] });
         if (type === 'timer') Object.assign(base, { seconds: 600, remaining: 600, running: false, endAt: null });
         if (type === 'student') Object.assign(base, { names: [], originalNames: [], pickedNames: [], strikePicked: true, selected: '', fileName: '' });
