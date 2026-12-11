@@ -11,7 +11,8 @@
     body { margin: 0; min-height: 100vh; overflow: hidden; }
     button, input, textarea { font: inherit; }
     button { color: inherit; }
-    .topbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--border); position: relative; z-index: 10; }
+    .topbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--border); position: relative; z-index: 10; overflow-x: auto; }
+    .topbar > * { flex-shrink: 0; }
     .brand { position: relative; font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin-right: auto; display: flex; align-items: center; gap: 10px; }
     .brand-mark { width: 54px; height: 34px; object-fit: contain; }
     .brand-credit { position: absolute; left: 64px; top: calc(100% - 5px); color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
@@ -103,7 +104,7 @@
     body.fullscreen #board { height: calc(100vh - 64px); }
     @media (max-width: 700px) {
       body { overflow: auto; }
-      .topbar { height: auto; min-height: 60px; padding: 10px 12px; flex-wrap: wrap; }
+      .topbar { height: auto; min-height: 60px; padding: 10px 12px; flex-wrap: wrap; overflow: visible; }
       .brand { width: 100%; }
       .toolbar { flex-wrap: wrap; }
       #board { min-height: calc(100vh - 110px); height: auto; overflow: auto; }
@@ -128,6 +129,9 @@
       <button class="tool" data-add="qr"><span>▦</span>QR-Code</button>
     </nav>
     <span class="save-state" id="saveState">Lokal gespeichert</span>
+    <button class="action" id="export-board" type="button">Board speichern</button>
+    <button class="action" id="import-board" type="button">Board laden</button>
+    <input id="board-file" type="file" accept=".json,application/json" hidden aria-label="Board-Datei auswählen">
     <button class="action" id="reset">Zurücksetzen</button>
     <button class="action primary" id="fullscreen">⛶ Vollbild</button>
   </header>
@@ -359,8 +363,8 @@
       function exportTasks(widget) {
         const [year, month, day] = (widget.date || localDateValue()).split('-');
         const formattedDate = `${day}.${month}.${year}`;
-        const tasks = (widget.tasks || []).map(task => task.text.trim()).filter(Boolean);
-        const contents = `**Datum:** ${formattedDate}\n**Aufgaben:**\n${tasks.map(task => `- ${task}`).join('\n')}`;
+        const tasks = (widget.tasks || []).filter(task => task.text.trim());
+        const contents = `**Datum:** ${formattedDate}\n**Aufgaben:**\n${tasks.map(task => `- ${task.done ? `--${task.text.trim()}--` : task.text.trim()}`).join('\n')}`;
         const file = new Blob([contents], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
@@ -368,6 +372,107 @@
         document.body.append(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         notify('Aufgaben als Textdatei gespeichert.');
+      }
+      function blobDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Eine Datei konnte nicht gelesen werden.'));
+          reader.readAsDataURL(blob);
+        });
+      }
+      async function exportBoard() {
+        try {
+          const snapshot = JSON.parse(JSON.stringify(state));
+          const now = Date.now();
+          snapshot.widgets.filter(w => w.type === 'timer').forEach(w => {
+            if (w.running) w.remaining = Math.max(0, Math.ceil((w.endAt - now) / 1000));
+            w.running = false; w.endAt = null;
+          });
+          const keys = [...new Set(snapshot.widgets.filter(w => w.type === 'pdf' && w.fileKey).map(w => w.fileKey))];
+          const files = [];
+          for (const key of keys) {
+            const file = await readPdf(key);
+            if (!file) throw new Error('Eine eingebundene Datei fehlt. Bitte wähle sie erneut aus.');
+            files.push({ key, type: file.type, data: await blobDataUrl(file) });
+          }
+          const contents = JSON.stringify({ format: 'unterrichtsboard', version: 1, board: snapshot, files });
+          const url = URL.createObjectURL(new Blob([contents], { type: 'application/json;charset=utf-8' }));
+          const link = document.createElement('a');
+          link.href = url; link.download = `Unterrichtsboard_${localDateValue()}.json`;
+          document.body.append(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          notify('Board als Datei gespeichert.');
+        } catch (error) {
+          console.error('Board-Export fehlgeschlagen:', error);
+          notify(error.message || 'Das Board konnte nicht exportiert werden.');
+        }
+      }
+      function validateBoard(data) {
+        const invalid = () => { throw new Error('Die Board-Datei ist ungültig oder wird nicht unterstützt.'); };
+        const string = value => typeof value === 'string';
+        const strings = value => Array.isArray(value) && value.every(string);
+        if (!data || data.format !== 'unterrichtsboard' || data.version !== 1 ||
+            !data.board || !Array.isArray(data.board.widgets) || !Array.isArray(data.files)) invalid();
+        const files = new Map();
+        for (const file of data.files) {
+          if (!file || !string(file.key) || !file.key || files.has(file.key) || !string(file.type) ||
+              !string(file.data) || !/^data:[^,]*;base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.data)) invalid();
+          let bytes;
+          try { bytes = atob(file.data.slice(file.data.indexOf(',') + 1)); }
+          catch { invalid(); }
+          const array = new Uint8Array(bytes.length);
+          for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
+          files.set(file.key, new Blob([array], { type: file.type }));
+        }
+        for (const w of data.board.widgets) {
+          if (!w || !['clock', 'notes', 'timer', 'pdf', 'student', 'qr'].includes(w.type) ||
+              !['x', 'y', 'w', 'h'].every(key => Number.isFinite(w[key])) ||
+              w.x < 0 || w.y < 0 || w.w < 220 || w.h < 145) invalid();
+          if (w.type === 'notes' && (!string(w.title) || !string(w.date) ||
+              !Array.isArray(w.tasks) || !w.tasks.every(task => task && string(task.text) && typeof task.done === 'boolean'))) invalid();
+          if (w.type === 'qr' && w.url !== undefined && !string(w.url)) invalid();
+          if (w.type === 'timer' && (!Number.isFinite(w.seconds) || w.seconds < 0 ||
+              !Number.isFinite(w.remaining) || w.remaining < 0)) invalid();
+          if (w.type === 'student' && (!strings(w.names) || !strings(w.originalNames) || !strings(w.pickedNames) ||
+              typeof w.strikePicked !== 'boolean' || !string(w.selected))) invalid();
+          if (w.type === 'pdf' && ((w.fileKey !== undefined && (!string(w.fileKey) || (w.fileKey && !files.has(w.fileKey)))) ||
+              (w.fileName !== undefined && !string(w.fileName)) || (w.fileType !== undefined && !string(w.fileType)))) invalid();
+        }
+        return files;
+      }
+      async function importBoard(file) {
+        try {
+          const data = JSON.parse(await file.text());
+          const files = validateBoard(data);
+          const keys = new Map();
+          for (const key of files.keys()) keys.set(key, id());
+          const widgets = data.board.widgets.map(w => {
+            const copy = { ...w, id: id() };
+            if (copy.type === 'pdf' && copy.fileKey) copy.fileKey = keys.get(copy.fileKey);
+            if (copy.type === 'timer') { copy.running = false; copy.endAt = null; }
+            return copy;
+          });
+          if (!confirm('Das aktuelle Board wird durch das geladene Board ersetzt. Fortfahren?')) return;
+          if (files.size) {
+            const db = await pdfDb();
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction('pdfs', 'readwrite');
+              for (const [key, blob] of files) tx.objectStore('pdfs').put(blob, keys.get(key));
+              tx.oncomplete = resolve;
+              tx.onabort = tx.onerror = () => reject(tx.error || new Error('Die eingebundenen Dateien konnten nicht gespeichert werden.'));
+            });
+          }
+          const nextState = { widgets };
+          localStorage.setItem(KEY, JSON.stringify(nextState));
+          state = nextState;
+          saveState.textContent = 'Lokal gespeichert';
+          render();
+          notify('Board geladen.');
+        } catch (error) {
+          console.error('Board-Import fehlgeschlagen:', error);
+          notify('Das Board konnte nicht geladen werden. Die bisherige Ansicht bleibt erhalten.');
+        }
       }
       function wireStudent(card, widget) {
         const list = card.querySelector('.student-list');
@@ -514,6 +619,14 @@
         state.widgets.push(base); persist(); render();
       }
       document.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => addWidget(button.dataset.add)));
+      document.querySelector('#export-board').addEventListener('click', exportBoard);
+      const boardFile = document.querySelector('#board-file');
+      document.querySelector('#import-board').addEventListener('click', () => boardFile.click());
+      boardFile.addEventListener('change', () => {
+        const file = boardFile.files?.[0];
+        boardFile.value = '';
+        if (file) importBoard(file);
+      });
       document.querySelector('#fullscreen').addEventListener('click', async () => {
         try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }
         catch { notify('Vollbild wird von diesem Browser nicht unterstützt.'); }
