@@ -22,8 +22,12 @@
     .tool span { margin-right: 5px; }
     .action.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     .action.primary:hover { background: #522760; border-color: #522760; }
+    .board-menu-options { position: fixed; inset: auto; z-index: 20; min-width: 170px; margin: 0; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 8px 20px #2920381a; }
+    .board-menu-options:popover-open { display: grid; }
+    .board-menu-option { border: 0; border-radius: 6px; background: transparent; padding: 9px 10px; text-align: left; cursor: pointer; white-space: nowrap; }
+    .board-menu-option:hover { background: #f6f3f8; }
     .save-state { color: var(--muted); font-size: 12px; white-space: nowrap; }
-    #board { position: relative; height: calc(100vh - 64px); overflow: hidden; background-color: #f2f1f6; background-image: radial-gradient(#d5d1df 0.75px, transparent .75px); background-size: 22px 22px; }
+    #board { position: relative; z-index: 0; height: calc(100vh - 64px); overflow: hidden; background-color: #f2f1f6; background-image: radial-gradient(#d5d1df 0.75px, transparent .75px); background-size: 22px 22px; }
     .card { position: absolute; min-width: 220px; min-height: 145px; border: 1px solid var(--border); border-radius: 15px; background: #fff; box-shadow: 0 12px 28px #29203812, 0 2px 5px #2920380a; display: flex; flex-direction: column; overflow: hidden; }
     .card.selected { outline: 2px solid var(--indigo); outline-offset: 2px; }
     .card-head { min-height: 43px; display: flex; align-items: center; padding: 0 12px 0 15px; border-bottom: 1px solid #eeecf2; cursor: grab; user-select: none; touch-action: none; }
@@ -98,7 +102,7 @@
     .resize-handle { position: absolute; width: 16px; height: 16px; right: 2px; bottom: 2px; cursor: nwse-resize; touch-action: none; }
     .resize-handle::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid #8f8fb5; border-bottom: 2px solid #8f8fb5; }
     .toast { position: fixed; z-index: 30; bottom: 18px; left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: var(--primary); color: #fff; border-radius: 9px; padding: 10px 14px; font-size: 13px; transition: .2s; }
-    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid #a84d97; outline-offset: 2px; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #a84d97; outline-offset: 2px; }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     body.fullscreen .topbar { display: flex; }
     body.fullscreen #board { height: calc(100vh - 64px); }
@@ -129,8 +133,11 @@
       <button class="tool" data-add="qr"><span>▦</span>QR-Code</button>
     </nav>
     <span class="save-state" id="saveState">Lokal gespeichert</span>
-    <button class="action" id="export-board" type="button">Board speichern</button>
-    <button class="action" id="import-board" type="button">Board laden</button>
+    <button class="action" id="board-menu-trigger" type="button" popovertarget="board-menu-options" aria-controls="board-menu-options" aria-expanded="false">Board</button>
+    <div class="board-menu-options" id="board-menu-options" popover="auto">
+      <button class="board-menu-option" id="export-board" type="button">Board speichern</button>
+      <button class="board-menu-option" id="import-board" type="button">Board laden</button>
+    </div>
     <input id="board-file" type="file" accept=".json,application/json" hidden aria-label="Board-Datei auswählen">
     <button class="action" id="reset">Zurücksetzen</button>
     <button class="action primary" id="fullscreen">⛶ Vollbild</button>
@@ -619,9 +626,39 @@
         state.widgets.push(base); persist(); render();
       }
       document.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => addWidget(button.dataset.add)));
-      document.querySelector('#export-board').addEventListener('click', exportBoard);
+      const boardMenu = document.querySelector('#board-menu-options');
+      const boardMenuTrigger = document.querySelector('#board-menu-trigger');
+      function positionBoardMenu() {
+        const triggerRect = boardMenuTrigger.getBoundingClientRect();
+        const menuRect = boardMenu.getBoundingClientRect();
+        const gutter = 8;
+        const left = Math.max(gutter, Math.min(triggerRect.left, innerWidth - menuRect.width - gutter));
+        const below = triggerRect.bottom + 6;
+        const top = below + menuRect.height <= innerHeight - gutter
+          ? below
+          : Math.max(gutter, triggerRect.top - menuRect.height - 6);
+        boardMenu.style.left = `${left}px`;
+        boardMenu.style.top = `${top}px`;
+      }
+      boardMenu.addEventListener('toggle', event => {
+        const isOpen = event.newState === 'open';
+        boardMenuTrigger.setAttribute('aria-expanded', String(isOpen));
+        if (isOpen) positionBoardMenu();
+      });
+      const repositionBoardMenu = () => {
+        if (boardMenu.matches(':popover-open')) positionBoardMenu();
+      };
+      window.addEventListener('resize', repositionBoardMenu);
+      document.addEventListener('scroll', repositionBoardMenu, true);
+      document.querySelector('#export-board').addEventListener('click', () => {
+        boardMenu.hidePopover();
+        exportBoard();
+      });
       const boardFile = document.querySelector('#board-file');
-      document.querySelector('#import-board').addEventListener('click', () => boardFile.click());
+      document.querySelector('#import-board').addEventListener('click', () => {
+        boardMenu.hidePopover();
+        boardFile.click();
+      });
       boardFile.addEventListener('change', () => {
         const file = boardFile.files?.[0];
         boardFile.value = '';
