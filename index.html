@@ -43,20 +43,24 @@
     .clock-date { color: var(--muted); font-size: 14px; }
     .notes-card { width: 350px; height: 300px; left: 370px; top: 35px; background: #fcf9fc; }
     .notes-card .card-head { background: #f4eaf3; border-bottom-color: #e8dbe8; }
-    .notes-card .card-body { padding: 12px 15px; display: flex; flex-direction: column; }
-    .notes-title { flex: 0 0 auto; width: 100%; padding: 2px 0 7px; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 750; color: var(--ink); }
+    .notes-card .card-body { padding: 12px 15px; display: flex; flex-direction: column; overflow-y: auto; }
     .task-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 3px 2px 8px 0; }
     .task-row { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: var(--display-font-size); line-height: 1.2; }
     .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     .task-row input[type="text"] { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
     .task-row.done input[type="text"] { text-decoration: line-through; opacity: .55; }
-    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-weight: 650; cursor: pointer; }
+    .task-row .remove-task { flex: 0 0 auto; font-size: 24px; line-height: 1; }
+    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-size: 12px; font-weight: 650; cursor: pointer; }
     .add-task:hover { background: #f4eaf3; }
-    .notes-footer { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; margin-top: 8px; }
+    .notes-footer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; flex: 0 0 auto; }
+    .notes-controls { display: grid; gap: 7px; }
+    .notes-date, .notes-actions { display: flex; align-items: center; gap: 7px; }
+    .notes-actions { flex: 1 1 120px; flex-wrap: wrap; justify-content: flex-end; }
     .notes-footer label { color: var(--muted); font-size: 12px; font-weight: 650; }
     .notes-footer input { min-width: 0; padding: 5px 6px; border: 1px solid #ddcede; border-radius: 7px; background: #fff; font-size: 12px; }
-    .save-tasks { margin-left: auto; border: 1px solid #ddcede; border-radius: 7px; background: #f4eaf3; padding: 6px 8px; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
-    .save-tasks:hover { background: #ead9e9; }
+    .notes-date input { width: 120px; }
+    .notes-actions button { border: 1px solid #ddcede; border-radius: 7px; background: #f4eaf3; padding: 6px 8px; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .notes-actions button:hover { background: #ead9e9; }
     .timer-card { width: 300px; height: 260px; left: 38px; top: 275px; }
     .timer-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
     .timer-display { font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
@@ -160,9 +164,16 @@
       const fileUrls = new Map();
 
       function snap(value) { return Math.max(0, Math.round(value / GRID) * GRID); }
+      function alignWidget(widget) {
+        widget.x = snap(Number(widget.x) || 0);
+        widget.y = snap(Number(widget.y) || 0);
+        widget.w = Math.max(220, snap(widget.w));
+        widget.h = Math.max(Math.ceil(145 / GRID) * GRID, snap(widget.h));
+        return widget;
+      }
       function defaults() {
         return { widgets: [
-          { id: id(), type: 'clock', x: snap(38), y: snap(35), w: 300, h: 205 }
+          alignWidget({ id: id(), type: 'clock', x: 38, y: 35, w: 300, h: 205 })
         ] };
       }
       function id() { return (globalThis.crypto?.randomUUID?.() || `w-${Date.now()}-${Math.random().toString(16).slice(2)}`); }
@@ -173,7 +184,7 @@
         try {
           const saved = JSON.parse(localStorage.getItem(KEY));
           if (saved && Array.isArray(saved.widgets)) {
-            saved.widgets.forEach(w => { w.x = snap(Number(w.x) || 0); w.y = snap(Number(w.y) || 0); });
+            saved.widgets.forEach(alignWidget);
             saved.widgets.filter(w => w.type === 'student').forEach(w => {
               w.names ||= [];
               w.originalNames ||= [...w.names];
@@ -242,8 +253,8 @@
           if (widget.type === 'notes') {
             widget.tasks ||= [];
             widget.date ||= localDateValue();
-            const rows = widget.tasks.map((task, index) => `<label class="task-row ${task.done ? 'done' : ''}"><input type="checkbox" data-task-check="${index}" ${task.done ? 'checked' : ''} aria-label="Aufgabe ${index + 1} erledigt"><input type="text" spellcheck="false" autocorrect="off" autocomplete="off" data-task-text="${index}" value="${escapeHtml(task.text)}" placeholder="Aufgabe eingeben" aria-label="Aufgabe ${index + 1}"></label>`).join('');
-            body = `<div class="card-body"><input class="notes-title" spellcheck="false" autocorrect="off" autocomplete="off" aria-label="Titel des Aufgabenzettels" value="${escapeHtml(widget.title || '')}" placeholder="Überschrift"><div class="task-list">${rows}</div><button class="add-task" type="button">＋ Aufgabe hinzufügen</button><div class="notes-footer"><label for="task-date-${widget.id}">Datum</label><input type="date" id="task-date-${widget.id}" data-task-date value="${escapeHtml(widget.date)}"><button class="save-tasks" type="button">Textdatei speichern</button></div></div>`;
+            const rows = widget.tasks.map((task, index) => `<div class="task-row ${task.done ? 'done' : ''}"><input type="checkbox" data-task-check="${index}" ${task.done ? 'checked' : ''} aria-label="Aufgabe ${index + 1} erledigt"><input type="text" spellcheck="false" autocorrect="off" autocomplete="off" data-task-text="${index}" value="${escapeHtml(task.text)}" placeholder="Aufgabe eingeben" aria-label="Aufgabe ${index + 1}"><button class="icon-btn remove-task" type="button" data-task-remove="${index}" title="Aufgabe löschen" aria-label="Aufgabe ${index + 1} löschen">×</button></div>`).join('');
+            body = `<div class="card-body"><div class="task-list">${rows}</div><div class="notes-footer"><div class="notes-controls"><button class="add-task" type="button">＋ Aufgabe hinzufügen</button><div class="notes-date"><label for="task-date-${widget.id}">Datum</label><input type="date" id="task-date-${widget.id}" data-task-date value="${escapeHtml(widget.date)}"></div></div><div class="notes-actions"><button class="copy-tasks" type="button" aria-label="Aufgaben ohne Datum kopieren" title="Aufgaben ohne Datum in die Zwischenablage kopieren">Kopieren</button><button class="save-tasks" type="button">Textdatei speichern</button></div></div></div>`;
           }
           if (widget.type === 'timer') body = `<div class="card-body"><div class="timer-body"><div class="timer-display" data-timer>10:00</div><label class="timer-input">Minuten <input data-minutes type="number" min="0" max="999" value="${Math.floor((widget.seconds || 0) / 60)}"> Sek. <input data-seconds type="number" min="0" max="59" value="${(widget.seconds || 0) % 60}"></label><div class="timer-controls"><button class="start" data-timer-toggle>Start</button><button data-timer-reset>Zurücksetzen</button></div></div></div>`;
           if (widget.type === 'pdf') {
@@ -290,8 +301,8 @@
           event.preventDefault(); event.stopPropagation();
           const sx = event.clientX, sy = event.clientY, sw = widget.w, sh = widget.h;
           const move = e => {
-            widget.w = Math.max(220, snap(widget.x + Math.max(220, sw + e.clientX - sx)) - widget.x);
-            widget.h = Math.max(145, snap(widget.y + Math.max(145, sh + e.clientY - sy)) - widget.y);
+            widget.w = Math.max(220, snap(sw + e.clientX - sx));
+            widget.h = Math.max(Math.ceil(145 / GRID) * GRID, snap(sh + e.clientY - sy));
             card.style.width = `${widget.w}px`; card.style.height = `${widget.h}px`;
           };
           const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); persist(); };
@@ -299,20 +310,26 @@
         });
         card.querySelector('.remove').addEventListener('click', () => { state.widgets = state.widgets.filter(item => item.id !== widget.id); persist(); render(); });
         card.querySelector('.duplicate').addEventListener('click', () => {
-          const copy = { ...widget, id: id(), x: widget.x + 28, y: widget.y + 28, running: false, endAt: null };
+          const copy = { ...widget, id: id(), x: widget.x + GRID, y: widget.y + GRID, running: false, endAt: null };
           if (widget.type === 'timer') copy.remaining = widget.seconds;
           state.widgets.push(copy); persist(); render();
         });
         if (widget.type === 'notes') {
-          card.querySelector('.notes-title').addEventListener('input', e => { widget.title = e.target.value; persist(); });
           card.querySelector('[data-task-date]').addEventListener('change', e => { widget.date = e.target.value || localDateValue(); persist(); });
           card.querySelector('.save-tasks').addEventListener('click', () => exportTasks(widget));
+          card.querySelector('.copy-tasks').addEventListener('click', () => copyTasks(widget));
           card.querySelectorAll('[data-task-text]').forEach(input => input.addEventListener('input', e => {
             widget.tasks[Number(e.target.dataset.taskText)].text = e.target.value; persist();
           }));
           card.querySelectorAll('[data-task-check]').forEach(input => input.addEventListener('change', e => {
             const index = Number(e.target.dataset.taskCheck); widget.tasks[index].done = e.target.checked;
             e.target.closest('.task-row').classList.toggle('done', e.target.checked); persist();
+          }));
+          card.querySelectorAll('[data-task-remove]').forEach(button => button.addEventListener('click', () => {
+            const index = Number(button.dataset.taskRemove);
+            widget.tasks = widget.tasks.filter((_, i) => i !== index); persist(); render();
+            const updatedCard = board.querySelector(`[data-id="${CSS.escape(widget.id)}"]`);
+            (updatedCard.querySelector(`[data-task-remove="${Math.min(index, widget.tasks.length - 1)}"]`) || updatedCard.querySelector('.add-task')).focus();
           }));
           card.querySelector('.add-task').addEventListener('click', () => {
             widget.tasks.push({ text: '', done: false }); persist(); render();
@@ -367,11 +384,14 @@
         input.addEventListener('input', generate);
         if (widget.url) generate();
       }
+      function formatTasks(widget) {
+        const tasks = (widget.tasks || []).filter(task => task.text.trim());
+        return `**Aufgaben:**\n${tasks.map(task => `- ${task.done ? `--${task.text.trim()}--` : task.text.trim()}`).join('\n')}`;
+      }
       function exportTasks(widget) {
         const [year, month, day] = (widget.date || localDateValue()).split('-');
         const formattedDate = `${day}.${month}.${year}`;
-        const tasks = (widget.tasks || []).filter(task => task.text.trim());
-        const contents = `**Datum:** ${formattedDate}\n**Aufgaben:**\n${tasks.map(task => `- ${task.done ? `--${task.text.trim()}--` : task.text.trim()}`).join('\n')}`;
+        const contents = `**Datum:** ${formattedDate}\n${formatTasks(widget)}`;
         const file = new Blob([contents], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
@@ -379,6 +399,19 @@
         document.body.append(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         notify('Aufgaben als Textdatei gespeichert.');
+      }
+      async function copyTasks(widget) {
+        if (!navigator.clipboard?.writeText) {
+          notify('Kopieren wird von diesem Browser oder Kontext nicht unterstützt.');
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(formatTasks(widget));
+          notify('Aufgaben in die Zwischenablage kopiert.');
+        } catch (error) {
+          console.error('Aufgaben konnten nicht kopiert werden:', error);
+          notify('Kopieren fehlgeschlagen. Bitte Berechtigung prüfen.');
+        }
       }
       function blobDataUrl(blob) {
         return new Promise((resolve, reject) => {
@@ -455,7 +488,7 @@
           const keys = new Map();
           for (const key of files.keys()) keys.set(key, id());
           const widgets = data.board.widgets.map(w => {
-            const copy = { ...w, id: id() };
+            const copy = alignWidget({ ...w, id: id() });
             if (copy.type === 'pdf' && copy.fileKey) copy.fileKey = keys.get(copy.fileKey);
             if (copy.type === 'timer') { copy.running = false; copy.endAt = null; }
             return copy;
@@ -619,7 +652,7 @@
       }
       function addWidget(type) {
         const offset = state.widgets.length * 24;
-        const base = { id: id(), type, x: snap(35 + offset), y: snap(30 + offset), w: type === 'notes' ? 350 : type === 'pdf' || type === 'qr' ? 310 : type === 'student' ? 330 : 300, h: type === 'clock' ? 205 : type === 'notes' ? 300 : type === 'pdf' ? 340 : type === 'qr' ? 360 : type === 'student' ? 310 : 260 };
+        const base = alignWidget({ id: id(), type, x: 35 + offset, y: 30 + offset, w: type === 'notes' ? 350 : type === 'pdf' || type === 'qr' ? 310 : type === 'student' ? 330 : 300, h: type === 'clock' ? 205 : type === 'notes' ? 300 : type === 'pdf' ? 340 : type === 'qr' ? 360 : type === 'student' ? 310 : 260 });
         if (type === 'notes') Object.assign(base, { title: 'Aufgaben', tasks: [] });
         if (type === 'timer') Object.assign(base, { seconds: 600, remaining: 600, running: false, endAt: null });
         if (type === 'student') Object.assign(base, { names: [], originalNames: [], pickedNames: [], strikePicked: true, selected: '', fileName: '' });
