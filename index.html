@@ -43,24 +43,21 @@
     .clock-date { color: var(--muted); font-size: 14px; }
     .notes-card { width: 350px; height: 300px; left: 370px; top: 35px; background: #fcf9fc; }
     .notes-card .card-head { background: #f4eaf3; border-bottom-color: #e8dbe8; }
+    .notes-card .card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .notes-date { flex: 0 0 120px; width: 120px; margin-right: 4px; padding: 5px 6px; border: 1px solid #ddcede; border-radius: 7px; background: #fff; font-size: 12px; cursor: text; }
     .notes-card .card-body { padding: 12px 15px; display: flex; flex-direction: column; overflow-y: auto; }
     .task-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 3px 2px 8px 0; }
     .task-row { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: var(--display-font-size); line-height: 1.2; }
     .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     .task-row input[type="text"] { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
     .task-row.done input[type="text"] { text-decoration: line-through; opacity: .55; }
-    .task-row .remove-task { flex: 0 0 auto; font-size: 18px; line-height: 1; }
-    .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-size: 12px; font-weight: 650; cursor: pointer; }
+    .task-row .remove-task { flex: 0 0 auto; font-size: 14px; line-height: 1; }
+    .add-task { flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-size: 12px; font-weight: 650; cursor: pointer; }
     .add-task:hover { background: #f4eaf3; }
-    .notes-footer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; flex: 0 0 auto; }
-    .notes-controls { display: grid; gap: 7px; }
-    .notes-date, .notes-actions { display: flex; align-items: center; gap: 7px; }
-    .notes-actions { flex: 1 1 120px; flex-wrap: wrap; justify-content: flex-end; }
-    .notes-footer label { color: var(--muted); font-size: 12px; font-weight: 650; }
-    .notes-footer input { min-width: 0; padding: 5px 6px; border: 1px solid #ddcede; border-radius: 7px; background: #fff; font-size: 12px; }
-    .notes-date input { width: 120px; }
-    .notes-actions button { border: 1px solid #ddcede; border-radius: 7px; background: #f4eaf3; padding: 6px 8px; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
-    .notes-actions button:hover { background: #ead9e9; }
+    .notes-footer { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 0 0 auto; }
+    .notes-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .notes-actions button:not(.add-task) { border: 1px solid #ddcede; border-radius: 7px; background: #f4eaf3; padding: 6px 8px; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .notes-actions button:not(.add-task):hover { background: #ead9e9; }
     .timer-card { width: 300px; height: 260px; left: 38px; top: 275px; }
     .timer-body { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
     .timer-display { font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
@@ -235,8 +232,9 @@
         toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
       }
       function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]); }
-      function header(title) {
-        return `<div class="card-head"><span class="card-title">${title}</span><div class="card-tools"><button class="icon-btn duplicate" title="Kopieren" aria-label="Kopieren">⧉</button><button class="icon-btn remove" title="Entfernen" aria-label="Entfernen">×</button></div></div>`;
+      function header(title, widget) {
+        const date = widget.type === 'notes' ? `<input class="notes-date" type="date" data-task-date value="${escapeHtml(widget.date)}" aria-label="Datum">` : '';
+        return `<div class="card-head"><span class="card-title">${title}</span>${date}<div class="card-tools"><button class="icon-btn duplicate" title="Kopieren" aria-label="Kopieren">⧉</button><button class="icon-btn remove" title="Entfernen" aria-label="Entfernen">×</button></div></div>`;
       }
       function render() {
         fileUrls.forEach(url => URL.revokeObjectURL(url));
@@ -254,7 +252,7 @@
             widget.tasks ||= [];
             widget.date ||= localDateValue();
             const rows = widget.tasks.map((task, index) => `<div class="task-row ${task.done ? 'done' : ''}"><input type="checkbox" data-task-check="${index}" ${task.done ? 'checked' : ''} aria-label="Aufgabe ${index + 1} erledigt"><input type="text" spellcheck="false" autocorrect="off" autocomplete="off" data-task-text="${index}" value="${escapeHtml(task.text)}" placeholder="Aufgabe eingeben" aria-label="Aufgabe ${index + 1}"><button class="icon-btn remove-task" type="button" data-task-remove="${index}" title="Aufgabe löschen" aria-label="Aufgabe ${index + 1} löschen">×</button></div>`).join('');
-            body = `<div class="card-body"><div class="task-list">${rows}</div><div class="notes-footer"><div class="notes-controls"><button class="add-task" type="button">＋ Aufgabe hinzufügen</button><div class="notes-date"><label for="task-date-${widget.id}">Datum</label><input type="date" id="task-date-${widget.id}" data-task-date value="${escapeHtml(widget.date)}"></div></div><div class="notes-actions"><button class="copy-tasks" type="button" aria-label="Aufgaben ohne Datum kopieren" title="Aufgaben ohne Datum in die Zwischenablage kopieren">Kopieren</button><button class="save-tasks" type="button">Textdatei speichern</button></div></div></div>`;
+            body = `<div class="card-body"><div class="task-list">${rows}</div><div class="notes-footer"><div class="notes-actions"><button class="add-task" type="button">＋ Aufgabe</button><button class="copy-tasks" type="button" aria-label="Aufgaben ohne Datum kopieren" title="Aufgaben ohne Datum in die Zwischenablage kopieren">Kopieren</button><button class="save-tasks" type="button">Textdatei speichern</button></div></div></div>`;
           }
           if (widget.type === 'timer') body = `<div class="card-body"><div class="timer-body"><div class="timer-display" data-timer>10:00</div><label class="timer-input">Minuten <input data-minutes type="number" min="0" max="999" value="${Math.floor((widget.seconds || 0) / 60)}"> Sek. <input data-seconds type="number" min="0" max="59" value="${(widget.seconds || 0) % 60}"></label><div class="timer-controls"><button class="start" data-timer-toggle>Start</button><button data-timer-reset>Zurücksetzen</button></div></div></div>`;
           if (widget.type === 'pdf') {
@@ -277,7 +275,7 @@
           }
           if (widget.type === 'qr') body = `<div class="card-body"><div class="qr-body"><input class="qr-url" type="url" aria-label="URL für den QR-Code" placeholder="https://beispiel.de" value="${escapeHtml(widget.url || '')}"><div class="qr-preview" aria-live="polite"><span class="qr-placeholder">URL eingeben, um einen QR-Code zu erstellen</span></div></div></div>`;
           const title = ({ clock: 'Uhr', notes: 'Aufgabenzettel', timer: 'Timer', pdf: 'Datei', student: 'Schülerauswahl', qr: 'QR-Code' })[widget.type] || 'Widget';
-          card.innerHTML = header(escapeHtml(title)) + body + '<div class="resize-handle" title="Größe ändern"></div>';
+          card.innerHTML = header(escapeHtml(title), widget) + body + '<div class="resize-handle" title="Größe ändern"></div>';
           board.append(card);
           wireCard(card, widget);
         });
@@ -285,7 +283,7 @@
       }
       function wireCard(card, widget) {
         card.querySelector('.card-head').addEventListener('pointerdown', event => {
-          if (event.target.closest('button')) return;
+          if (event.target.closest('button, input')) return;
           if (matchMedia('(max-width: 700px)').matches) return;
           const startX = event.clientX, startY = event.clientY, originX = widget.x, originY = widget.y;
           card.setPointerCapture(event.pointerId);
