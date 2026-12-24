@@ -49,7 +49,7 @@
     .task-row input[type="checkbox"] { flex: 0 0 auto; width: 30px; height: 30px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     .task-row input[type="text"] { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
     .task-row.done input[type="text"] { text-decoration: line-through; opacity: .55; }
-    .task-row .remove-task { flex: 0 0 auto; font-size: 24px; line-height: 1; }
+    .task-row .remove-task { flex: 0 0 auto; font-size: 18px; line-height: 1; }
     .add-task { align-self: flex-start; flex: 0 0 auto; border: 1px solid #ddcede; border-radius: 8px; background: #fff; padding: 6px 10px; color: var(--primary); font-size: 12px; font-weight: 650; cursor: pointer; }
     .add-task:hover { background: #f4eaf3; }
     .notes-footer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; flex: 0 0 auto; }
@@ -273,7 +273,7 @@
             widget.pickedNames ||= [];
             widget.strikePicked = widget.strikePicked === true;
             const picked = widget.pickedNames.map(name => `<span>${escapeHtml(name)}</span>`).join(', ');
-            body = `<div class="card-body"><div class="student-body"><div class="student-result">${escapeHtml(widget.selected || 'Noch niemand ausgewählt')}</div><textarea class="student-list" spellcheck="false" autocorrect="off" aria-label="Schülerliste, ein Name pro Zeile" placeholder="Schülerliste laden oder Namen hier eintragen">${escapeHtml((widget.names || []).join('\n'))}</textarea><div class="student-picked" aria-label="Bereits ausgewählte Schüler">${picked}</div><div class="student-options"><label><input class="strike-picked" type="checkbox" ${widget.strikePicked ? 'checked' : ''}> Gewählte streichen</label><button class="student-reset" type="button">Liste zurücksetzen</button></div><div class="student-actions"><button class="load-students" type="button">Liste laden</button><button class="pick-student" type="button">Zufall auswählen</button></div><input class="student-file" type="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Schülerliste auswählen"></div></div>`;
+            body = `<div class="card-body"><div class="student-body"><div class="student-result">${escapeHtml(widget.selected || '')}</div><textarea class="student-list" spellcheck="false" autocorrect="off" aria-label="Schülerliste, ein Name pro Zeile" placeholder="Schülerliste laden oder Namen hier eintragen">${escapeHtml((widget.names || []).join('\n'))}</textarea><div class="student-picked" aria-label="Bereits ausgewählte Schüler">${picked}</div><div class="student-options"><label><input class="strike-picked" type="checkbox" ${widget.strikePicked ? 'checked' : ''}> Gewählte streichen</label><button class="student-reset" type="button">Liste zurücksetzen</button></div><div class="student-actions"><button class="load-students" type="button">Liste laden</button><button class="pick-student" type="button">Zufall auswählen</button></div><input class="student-file" type="file" accept=".txt,.csv,text/plain,text/csv" aria-label="Schülerliste auswählen"></div></div>`;
           }
           if (widget.type === 'qr') body = `<div class="card-body"><div class="qr-body"><input class="qr-url" type="url" aria-label="URL für den QR-Code" placeholder="https://beispiel.de" value="${escapeHtml(widget.url || '')}"><div class="qr-preview" aria-live="polite"><span class="qr-placeholder">URL eingeben, um einen QR-Code zu erstellen</span></div></div></div>`;
           const title = ({ clock: 'Uhr', notes: 'Aufgabenzettel', timer: 'Timer', pdf: 'Datei', student: 'Schülerauswahl', qr: 'QR-Code' })[widget.type] || 'Widget';
@@ -532,6 +532,7 @@
           widget.originalNames = [...widget.names];
           widget.pickedNames = [];
           widget.selected = '';
+          card.querySelector('.student-result').textContent = '';
           updatePickedView();
           persist();
         };
@@ -553,7 +554,7 @@
           widget.pickedNames = [];
           widget.selected = '';
           list.value = widget.names.join('\n');
-          card.querySelector('.student-result').textContent = 'Noch niemand ausgewählt';
+          card.querySelector('.student-result').textContent = '';
           updatePickedView();
           persist();
           notify('Die Schülerliste wurde zurückgesetzt.');
